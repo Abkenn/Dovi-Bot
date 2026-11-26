@@ -25,10 +25,15 @@ const MONTHLY_ROTATION = [
 const isLastFridayOfMonth = (date: DateTime): boolean =>
   date.plus({ days: 7 }).month !== date.month;
 
-const getPatreonEntry = (date: DateTime): FridayRotationEntry => ({
+const getPatreonEntry = (
+  date: DateTime,
+  delayedMonthlySlots: number,
+): FridayRotationEntry => ({
   musicMode: MusicMode.PATREON_CAPITALISM,
   musicTheme:
-    date.day <= 7 ? 'Patreon Gods & Oracles Tier' : 'Patreon Masters Tier',
+    date.day <= 7 + delayedMonthlySlots * 7
+      ? 'Patreon Gods & Oracles Tier'
+      : 'Patreon Masters Tier',
 });
 
 const consumesRotationEntry = (
@@ -55,28 +60,35 @@ const getRotationEntry = (
     zone: 'America/Sao_Paulo',
   });
   if (target.toMillis() < start.toMillis()) return null;
-  if (!isLastFridayOfMonth(target)) return getPatreonEntry(target);
-
   let monthlyIndex = 0;
+  let pendingMonthlyStreams = 0;
+  let delayedMonthlySlots = 0;
   let date = start;
 
   while (date.toMillis() <= target.toMillis()) {
     const dateKey = date.toFormat('yyyy-LL-dd');
-    const monthly = isLastFridayOfMonth(date);
-    const expected = MONTHLY_ROTATION[monthlyIndex % MONTHLY_ROTATION.length];
-    if (!expected) throw new Error('Friday stream rotation is empty.');
-    if (!monthly) {
-      date = date.plus({ days: 7 });
-      continue;
-    }
+    if (date.day <= 7) delayedMonthlySlots = 0;
+    if (isLastFridayOfMonth(date)) pendingMonthlyStreams += 1;
+
+    const monthly = MONTHLY_ROTATION[monthlyIndex % MONTHLY_ROTATION.length];
+    if (!monthly) throw new Error('Friday stream rotation is empty.');
+    const expected =
+      pendingMonthlyStreams > 0
+        ? monthly
+        : getPatreonEntry(date, delayedMonthlySlots);
     if (dateKey === streamDateKey) return expected;
 
-    const isKnownConsumedDate = KNOWN_CONSUMED_DATE_KEYS.has(dateKey);
-    if (
-      isKnownConsumedDate ||
-      consumesRotationEntry(overrides.get(dateKey), expected)
-    ) {
-      monthlyIndex += 1;
+    // A monthly special keeps its place through skips and substitutions.
+    // Each delayed Friday displaces one Patreon slot in the receiving month.
+    if (pendingMonthlyStreams > 0) {
+      if (!isLastFridayOfMonth(date)) delayedMonthlySlots += 1;
+      if (
+        KNOWN_CONSUMED_DATE_KEYS.has(dateKey) ||
+        consumesRotationEntry(overrides.get(dateKey), expected)
+      ) {
+        monthlyIndex += 1;
+        pendingMonthlyStreams -= 1;
+      }
     }
     date = date.plus({ days: 7 });
   }

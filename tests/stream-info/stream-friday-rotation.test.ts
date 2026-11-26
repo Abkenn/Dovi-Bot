@@ -150,12 +150,12 @@ describe('Friday stream rotation', () => {
       musicMode: MusicMode.DICTATORSHIP,
     });
 
-    expect(resolve('2026-10-30', [septemberDictatorship])).toMatchObject({
+    expect(resolve('2026-10-02', [septemberDictatorship])).toMatchObject({
       musicMode: MusicMode.DEMOCRACY,
     });
     expect(
-      resolve('2026-11-27', [septemberDictatorship, octoberDictatorship]),
-    ).toMatchObject({ musicMode: MusicMode.DEMOCRACY });
+      resolve('2026-11-06', [septemberDictatorship, octoberDictatorship]),
+    ).toMatchObject({ musicMode: MusicMode.CAPITALISM });
   });
 
   it('keeps the monthly mode pending after a cancelled last Friday', () => {
@@ -163,7 +163,66 @@ describe('Friday stream rotation', () => {
       status: ScheduleStatus.CANCELLED,
     });
 
-    expect(resolve('2026-10-30', [cancelledFriday])).toMatchObject({
+    expect(resolve('2026-10-02', [cancelledFriday])).toMatchObject({
+      musicMode: MusicMode.DEMOCRACY,
+    });
+  });
+
+  it('carries November Democracy into December and shifts Patreon tiers', () => {
+    const skipped = makeOverride('2026-11-27', {
+      status: ScheduleStatus.CANCELLED,
+    });
+    expect(resolve('2026-12-04', [skipped])).toMatchObject({
+      musicMode: MusicMode.DEMOCRACY,
+      musicTheme: null,
+    });
+    expect(resolve('2026-12-11', [skipped])).toMatchObject({
+      musicTheme: 'Patreon Gods & Oracles Tier',
+    });
+    expect(resolve('2026-12-18', [skipped])).toMatchObject({
+      musicTheme: 'Patreon Masters Tier',
+    });
+    expect(resolve('2026-12-25', [skipped])).toMatchObject({
+      musicMode: MusicMode.CAPITALISM,
+    });
+    expect(resolve('2027-01-01', [skipped])).toMatchObject({
+      musicTheme: 'Patreon Gods & Oracles Tier',
+    });
+  });
+
+  it('keeps the special pending over consecutive skipped Fridays', () => {
+    const skips = ['2026-11-27', '2026-12-04'].map((date) =>
+      makeOverride(date, { status: ScheduleStatus.CANCELLED }),
+    );
+    expect(resolve('2026-12-11', skips)).toMatchObject({
+      musicMode: MusicMode.DEMOCRACY,
+    });
+    expect(resolve('2026-12-18', skips)).toMatchObject({
+      musicTheme: 'Patreon Gods & Oracles Tier',
+    });
+    expect(resolve('2026-12-25', skips)).toMatchObject({
+      musicMode: MusicMode.CAPITALISM,
+    });
+  });
+
+  it('retains both monthly specials when the delay crosses another month end', () => {
+    const skips = [
+      '2026-11-27',
+      '2026-12-04',
+      '2026-12-11',
+      '2026-12-18',
+      '2026-12-25',
+    ].map((date) => makeOverride(date, { status: ScheduleStatus.CANCELLED }));
+    expect(resolve('2027-01-01', skips)).toMatchObject({
+      musicMode: MusicMode.DEMOCRACY,
+    });
+    expect(resolve('2027-01-08', skips)).toMatchObject({
+      musicMode: MusicMode.CAPITALISM,
+    });
+    expect(resolve('2027-01-15', skips)).toMatchObject({
+      musicTheme: 'Patreon Gods & Oracles Tier',
+    });
+    expect(resolve('2027-01-29', skips)).toMatchObject({
       musicMode: MusicMode.DEMOCRACY,
     });
   });

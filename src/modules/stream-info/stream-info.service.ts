@@ -537,7 +537,7 @@ const getStreamInfoForOccurrence = async (
           (occurrence) => occurrence.dateKey !== current.dateKey,
         )
       : occurrences,
-    now,
+    current ? DateTime.max(now, DateTime.fromJSDate(current.startAt)) : now,
   );
   const following = findFollowingOccurrence(occurrences, current, next);
 
