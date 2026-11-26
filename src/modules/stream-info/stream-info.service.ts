@@ -519,6 +519,30 @@ const getStreamInfoForOccurrence = async (
     now,
     timezone: config.canonicalTimezone,
   });
+  const youtubeCurrent = youtubeResolution.current;
+  const hasEarlierPendingStream =
+    youtubeCurrent?.streamIsLive === false &&
+    youtubeCurrent.startAt.getTime() > now.toMillis() &&
+    occurrences.some(
+      (occurrence) =>
+        occurrence.dateKey !== youtubeCurrent.dateKey &&
+        occurrence.startAt.getTime() < youtubeCurrent.startAt.getTime() &&
+        extendOccurrenceCurrentWindow(occurrence).endAt.getTime() >
+          now.toMillis(),
+    );
+  // Keep a later video's link on its scheduled slot without promoting it
+  // over an earlier stream that has no YouTube link yet.
+  const orderedOccurrences =
+    hasEarlierPendingStream && youtubeCurrent
+      ? [
+          ...occurrences.filter(
+            (occurrence) => occurrence.dateKey !== youtubeCurrent.dateKey,
+          ),
+          youtubeCurrent,
+        ].sort(
+          (left, right) => left.startAt.getTime() - right.startAt.getTime(),
+        )
+      : occurrences;
   const shouldSuppressScheduledCurrent =
     scheduledCurrent?.dateKey === youtubeResolution.suppressedScheduledDateKey;
   const previewCurrent = currentDateKey
@@ -528,18 +552,18 @@ const getStreamInfoForOccurrence = async (
     : null;
   const current =
     previewCurrent ??
-    youtubeResolution.current ??
+    (hasEarlierPendingStream ? null : youtubeCurrent) ??
     (shouldSuppressScheduledCurrent ? null : scheduledCurrent);
-  const previous = findPreviousOccurrence(occurrences, now, current);
+  const previous = findPreviousOccurrence(orderedOccurrences, now, current);
   const next = findNextOccurrence(
     current
-      ? occurrences.filter(
+      ? orderedOccurrences.filter(
           (occurrence) => occurrence.dateKey !== current.dateKey,
         )
-      : occurrences,
+      : orderedOccurrences,
     current ? DateTime.max(now, DateTime.fromJSDate(current.startAt)) : now,
   );
-  const following = findFollowingOccurrence(occurrences, current, next);
+  const following = findFollowingOccurrence(orderedOccurrences, current, next);
 
   return {
     timezone: config.canonicalTimezone,
