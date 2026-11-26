@@ -520,20 +520,13 @@ const getStreamInfoForOccurrence = async (
     timezone: config.canonicalTimezone,
   });
   const youtubeCurrent = youtubeResolution.current;
-  const hasEarlierPendingStream =
+  const isFutureYouTubeStream =
     youtubeCurrent?.streamIsLive === false &&
-    youtubeCurrent.startAt.getTime() > now.toMillis() &&
-    occurrences.some(
-      (occurrence) =>
-        occurrence.dateKey !== youtubeCurrent.dateKey &&
-        occurrence.startAt.getTime() < youtubeCurrent.startAt.getTime() &&
-        extendOccurrenceCurrentWindow(occurrence).endAt.getTime() >
-          now.toMillis(),
-    );
-  // Keep a later video's link on its scheduled slot without promoting it
-  // over an earlier stream that has no YouTube link yet.
+    youtubeCurrent.startAt.getTime() > now.toMillis();
+  // A published video link enriches its upcoming slot; only a stream
+  // that has reached its start time (or is live) can become current.
   const orderedOccurrences =
-    hasEarlierPendingStream && youtubeCurrent
+    isFutureYouTubeStream && youtubeCurrent
       ? [
           ...occurrences.filter(
             (occurrence) => occurrence.dateKey !== youtubeCurrent.dateKey,
@@ -552,7 +545,7 @@ const getStreamInfoForOccurrence = async (
     : null;
   const current =
     previewCurrent ??
-    (hasEarlierPendingStream ? null : youtubeCurrent) ??
+    (isFutureYouTubeStream ? null : youtubeCurrent) ??
     (shouldSuppressScheduledCurrent ? null : scheduledCurrent);
   const previous = findPreviousOccurrence(orderedOccurrences, now, current);
   const next = findNextOccurrence(

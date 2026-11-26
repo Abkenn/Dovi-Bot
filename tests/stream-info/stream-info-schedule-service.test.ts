@@ -87,10 +87,14 @@ describe('delayed stream schedule resolution', () => {
     });
     vi.setSystemTime(new Date('2026-11-28T10:00:00Z'));
     const afterFriday = await getStreamInfo('guild');
-    expect(afterFriday.current?.dateKey).toBe('2026-11-28');
+    expect(afterFriday.current).toBeNull();
+    expect(afterFriday.next?.dateKey).toBe('2026-11-28');
+    vi.setSystemTime(new Date('2026-11-28T18:10:00Z'));
+    const atStart = await getStreamInfo('guild');
+    expect(atStart.current?.dateKey).toBe('2026-11-28');
   });
 
-  it('promotes the delayed Friday when both earlier streams are skipped', async () => {
+  it('keeps the delayed Friday upcoming even when both earlier streams are skipped', async () => {
     dependencies.findStreamScheduleOverridesInDateRange.mockResolvedValue(
       ['2026-11-27', '2026-11-28'].map((streamDateKey) => ({
         streamDateKey,
@@ -98,11 +102,13 @@ describe('delayed stream schedule resolution', () => {
       })),
     );
     const info = await getStreamInfo('guild');
-    expect(info.current).toMatchObject({
+    expect(info.current).toBeNull();
+    expect(info.next).toMatchObject({
       dateKey: '2026-12-04',
       musicMode: MusicMode.DEMOCRACY,
+      streamUrl: 'https://youtube.test/delayed',
     });
-    expect(info.next?.dateKey).toBe('2026-12-05');
+    expect(info.following?.dateKey).toBe('2026-12-05');
   });
 
   it('lets an actually live YouTube stream take priority', async () => {
