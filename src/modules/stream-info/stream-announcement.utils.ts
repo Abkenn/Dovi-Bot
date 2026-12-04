@@ -1,5 +1,8 @@
 import { StreamKind } from '../../generated/prisma/client';
-import type { StreamAnnouncementEdits } from './stream-announcement.types';
+import type {
+  StreamAnnouncementEdits,
+  StreamAnnouncementHeadsUpInput,
+} from './stream-announcement.types';
 import type { StreamInfoResult, StreamOccurrence } from './stream-info.types';
 import { resolveTitle } from './stream-info.utils';
 import {
@@ -10,6 +13,23 @@ import {
 const STREAM_ANNOUNCEMENT_REVIEW_LEAD_MS = 50 * 60 * 1000;
 const STREAM_ANNOUNCEMENT_UPDATE_LEAD_MS = 60 * 60 * 1000;
 const STREAM_ANNOUNCEMENT_UPDATE_AFTER_START_MS = 8 * 60 * 60 * 1000;
+const STREAM_ANNOUNCEMENT_HEADS_UP_LEAD_MS = 20 * 60 * 1000;
+const STREAM_ANNOUNCEMENT_HEADS_UP_MIN_AGE_MS = 12 * 60 * 60 * 1000;
+
+export const isStreamAnnouncementHeadsUpDue = ({
+  occurrence,
+  announcedAt,
+  now = new Date(),
+}: StreamAnnouncementHeadsUpInput): boolean => {
+  const untilStartMs = occurrence.startAt.getTime() - now.getTime();
+  return (
+    occurrence.streamIsLive !== true &&
+    untilStartMs > 0 &&
+    untilStartMs <= STREAM_ANNOUNCEMENT_HEADS_UP_LEAD_MS &&
+    now.getTime() - announcedAt.getTime() >=
+      STREAM_ANNOUNCEMENT_HEADS_UP_MIN_AGE_MS
+  );
+};
 
 export const isStreamAnnouncementReviewDue = (
   occurrence: StreamOccurrence,

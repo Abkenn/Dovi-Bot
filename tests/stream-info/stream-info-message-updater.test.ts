@@ -305,6 +305,97 @@ describe('stream info message updater', () => {
     expect(existingMessage.edit).not.toHaveBeenCalled();
   });
 
+  it('reannounces an old scheduled stream once near start, including after a restart', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-08-01T17:50:00Z'));
+    const occurrence = {
+      dateKey: '2026-08-01',
+      weekday: 'SATURDAY',
+      startAt: new Date('2026-08-01T18:10:00Z'),
+      endAt: new Date('2026-08-01T22:10:00Z'),
+      streamKind: 'GAME',
+      musicMode: null,
+      title: 'Game Stream',
+      gameName: 'Unknown',
+      customTitle: null,
+      musicTheme: null,
+      streamUrl: 'https://youtube.test/watch?v=planned',
+      streamIsLive: false,
+      isOverride: false,
+    };
+    const streamInfo = {
+      timezone: 'America/Sao_Paulo',
+      current: null,
+      previous: null,
+      next: occurrence,
+    };
+    streamInfoService.getStreamInfo.mockResolvedValue(streamInfo);
+    const firstAnnouncement = {
+      messageId: 'old-info',
+      announcedAt: new Date('2026-07-30T12:00:00Z'),
+      streamUrl: occurrence.streamUrl,
+      streamInfoJson: JSON.stringify(streamInfo),
+    };
+    streamAnnouncementQueries.findStreamAnnouncementByDate.mockResolvedValue(
+      firstAnnouncement,
+    );
+    const send = vi
+      .fn()
+      .mockResolvedValueOnce({ id: 'heads-up-link' })
+      .mockResolvedValueOnce({ id: 'heads-up-info' });
+    await announcePlannedStreamInfo(makeClient({ channel: { send } }));
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(send).toHaveBeenNthCalledWith(1, {
+      content: 'youtube link',
+      nonce: 'r-l-old-info',
+      enforceNonce: true,
+    });
+    expect(send).toHaveBeenNthCalledWith(2, {
+      content: 'stream info',
+      nonce: 'r-i-old-info',
+      enforceNonce: true,
+    });
+    expect(
+      streamAnnouncementQueries.createStreamAnnouncement,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageId: 'heads-up-info',
+        linkMessageId: 'heads-up-link',
+        streamDateKey: occurrence.dateKey,
+      }),
+    );
+    // A fresh caller uses the persisted latest announcement, not process memory.
+    streamAnnouncementQueries.findStreamAnnouncementByDate.mockResolvedValue({
+      ...firstAnnouncement,
+      messageId: 'heads-up-info',
+      announcedAt: new Date(),
+    });
+    await announcePlannedStreamInfo(makeClient({ channel: { send } }));
+    expect(send).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not send a heads-up for a declined old announcement', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-08-01T17:50:00Z'));
+    streamInfoService.getStreamInfo.mockResolvedValue({
+      current: null,
+      next: {
+        dateKey: '2026-08-01',
+        startAt: new Date('2026-08-01T18:10:00Z'),
+        streamUrl: 'https://youtube.test/watch?v=planned',
+      },
+    });
+    streamAnnouncementQueries.findStreamAnnouncementPlan.mockResolvedValue({
+      automaticDecision: 'DECLINED',
+    });
+    streamAnnouncementQueries.findStreamAnnouncementByDate.mockResolvedValue({
+      announcedAt: new Date('2026-07-30T12:00:00Z'),
+    });
+    const send = vi.fn();
+    await announcePlannedStreamInfo(makeClient({ channel: { send } }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('adds a later game video to the existing embed without another announcement ping', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-18T18:20:00.000Z'));

@@ -1,6 +1,6 @@
 import type { Client } from 'discord.js';
 import type { MusicMode, StreamKind } from '../../generated/prisma/client';
-import type { StreamInfoResult } from './stream-info.types';
+import type { StreamInfoResult, StreamOccurrence } from './stream-info.types';
 
 export type StreamAnnouncementEdits = {
   streamKind?: StreamKind;
@@ -13,6 +13,19 @@ export type StreamAnnouncementEdits = {
 };
 
 export type StreamAnnouncementChangeAction = 'UPDATE' | 'PUSH' | 'DELETE';
+
+export type StreamAnnouncementHeadsUpInput = {
+  occurrence: StreamOccurrence;
+  announcedAt: Date;
+  now?: Date;
+};
+
+export type PostAutomaticStreamAnnouncementInput = {
+  client: Client;
+  occurrence: StreamOccurrence;
+  streamInfo: StreamInfoResult;
+  reannouncementOfMessageId?: string;
+};
 
 export type PrepareStreamAnnouncementChangeInput = StreamAnnouncementEdits & {
   action: StreamAnnouncementChangeAction;

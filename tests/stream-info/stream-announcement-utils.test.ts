@@ -4,6 +4,7 @@ import {
   applyStreamAnnouncementEdits,
   findEditableStreamAnnouncementOccurrence,
   isStreamAnnouncementEligible,
+  isStreamAnnouncementHeadsUpDue,
   isStreamAnnouncementReviewDue,
 } from '../../src/modules/stream-info/stream-announcement.utils';
 import type {
@@ -34,6 +35,34 @@ const streamInfo: StreamInfoResult = {
 
 describe('stream announcement timing', () => {
   afterEach(() => vi.useRealTimers());
+
+  it.each([
+    ['2026-09-11T17:49:59.999Z', '2026-09-09T12:00:00Z', false],
+    ['2026-09-11T17:50:00Z', '2026-09-11T05:50:00Z', true],
+    ['2026-09-11T17:50:00Z', '2026-09-11T05:50:00.001Z', false],
+    ['2026-09-11T17:59:00Z', '2026-09-09T12:00:00Z', true],
+    ['2026-09-11T17:59:00Z', '2026-09-11T17:40:00Z', false],
+    ['2026-09-11T18:10:00Z', '2026-09-09T12:00:00Z', false],
+    ['2026-09-11T18:11:00Z', '2026-09-09T12:00:00Z', false],
+  ])('checks the heads-up window at %s for an announcement from %s', (now, announcedAt, expected) => {
+    expect(
+      isStreamAnnouncementHeadsUpDue({
+        occurrence,
+        announcedAt: new Date(announcedAt),
+        now: new Date(now),
+      }),
+    ).toBe(expected);
+  });
+
+  it('does not send a pre-stream heads-up once YouTube is already live', () => {
+    expect(
+      isStreamAnnouncementHeadsUpDue({
+        occurrence: { ...occurrence, streamIsLive: true },
+        announcedAt: new Date('2026-09-09T12:00:00Z'),
+        now: new Date('2026-09-11T17:50:00Z'),
+      }),
+    ).toBe(false);
+  });
 
   it('announces a public upcoming stream immediately even hours before start', () => {
     vi.useFakeTimers();

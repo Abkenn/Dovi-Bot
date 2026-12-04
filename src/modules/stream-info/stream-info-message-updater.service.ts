@@ -46,9 +46,11 @@ import {
   deserializeStreamAnnouncementSnapshot,
   serializeStreamAnnouncementSnapshot,
 } from './stream-announcement.snapshot';
+import type { PostAutomaticStreamAnnouncementInput } from './stream-announcement.types';
 import {
   applyStreamAnnouncementEdits,
   isStreamAnnouncementEligible,
+  isStreamAnnouncementHeadsUpDue,
   isStreamAnnouncementReviewDue,
 } from './stream-announcement.utils';
 import { editTrackedAnnouncement } from './stream-announcement-change.service';
@@ -224,11 +226,8 @@ const postAutomaticStreamAnnouncement = async ({
   client,
   occurrence,
   streamInfo,
-}: {
-  client: Client;
-  occurrence: StreamOccurrence;
-  streamInfo: StreamInfoResult;
-}) => {
+  reannouncementOfMessageId,
+}: PostAutomaticStreamAnnouncementInput) => {
   const streamUrl = occurrence.streamUrl;
   if (!streamUrl) {
     return;
@@ -245,8 +244,19 @@ const postAutomaticStreamAnnouncement = async ({
     roleId: PROD_STREAM_ANNOUNCEMENT_ROLE_ID,
     streamInfo,
   });
-  const linkMessage = await channel.send(announcement.link);
-  const message = await channel.send(announcement.info);
+  // Reuse Discord nonces if sending succeeds but persisting the pair fails.
+  const linkMessage = await channel.send({
+    ...announcement.link,
+    ...(reannouncementOfMessageId
+      ? { nonce: `r-l-${reannouncementOfMessageId}`, enforceNonce: true }
+      : {}),
+  });
+  const message = await channel.send({
+    ...announcement.info,
+    ...(reannouncementOfMessageId
+      ? { nonce: `r-i-${reannouncementOfMessageId}`, enforceNonce: true }
+      : {}),
+  });
   trackComponentMessage(message);
   await createStreamAnnouncement({
     guildId: BOT_GUILDS.PROD_ENV,
@@ -310,6 +320,20 @@ export const announcePlannedStreamInfo = async (client: Client) => {
     occurrence.dateKey,
   );
   if (existing) {
+    if (
+      isStreamAnnouncementHeadsUpDue({
+        occurrence,
+        announcedAt: existing.announcedAt,
+      })
+    ) {
+      await postAutomaticStreamAnnouncement({
+        client,
+        occurrence,
+        streamInfo: announcementStreamInfo,
+        reannouncementOfMessageId: existing.messageId,
+      });
+      return;
+    }
     const storedStreamInfo = deserializeStreamAnnouncementSnapshot(
       existing.streamInfoJson,
     );
