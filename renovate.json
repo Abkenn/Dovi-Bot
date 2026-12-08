@@ -1,6 +1,53 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": [
-    "config:recommended"
+  "extends": ["config:recommended"],
+  "timezone": "Europe/Kyiv",
+  "schedule": ["* 0-5 * * 1"],
+  "dependencyDashboard": { "enabled": true },
+  "automerge": false,
+  "ignoreUnstable": true,
+  "osvVulnerabilityAlerts": true,
+  "minimumReleaseAge": "7 days",
+  "minimumReleaseAgePackageManagerSync": true,
+  "prConcurrentLimit": 3,
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-5 * * 1"]
+  },
+  "toolSettings": {
+    "pnpmMinimumReleaseAgeExcludeSecurityUpdates": true
+  },
+  "vulnerabilityAlerts": {
+    "enabled": true,
+    "schedule": [],
+    "minimumReleaseAge": null,
+    "dependencyDashboardApproval": false,
+    "prCreation": "immediate",
+    "prConcurrentLimit": 0,
+    "groupName": null,
+    "automerge": false
+  },
+  "packageRules": [
+    {
+      "description": "Group regular minor and patch updates into one weekly PR",
+      "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "weekly non-major dependencies",
+      "groupSlug": "weekly-non-major"
+    },
+    {
+      "description": "Require dashboard approval for non-security major updates",
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Keep coordinated Node.js and pnpm toolchain pins under manual control",
+      "matchDepNames": ["node", "pnpm"],
+      "enabled": false
+    },
+    {
+      "description": "Keep Node.js types aligned with the Node.js 24 runtime",
+      "matchDepNames": ["@types/node"],
+      "allowedVersions": ">=24 <25"
+    }
   ]
 }
