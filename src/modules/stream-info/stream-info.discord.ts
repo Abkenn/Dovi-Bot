@@ -211,7 +211,7 @@ export const buildStreamInfoEmbed = (
   if (showMonthlyReminder && data.lastFridayThisMonth) {
     const { startAt, title } = data.lastFridayThisMonth;
     embed.addFields({
-      name: title,
+      name: `Monthly ${title}`,
       value: `${discordTs(startAt, 'F')} (${discordTs(startAt, 'R')})`,
     });
   }

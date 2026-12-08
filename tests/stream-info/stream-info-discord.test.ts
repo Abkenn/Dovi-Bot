@@ -745,6 +745,31 @@ describe('stream info discord output', () => {
     expect(getEmbedFieldValue(embed, 'Following stream')).toBeNull();
   });
 
+  it.each([
+    'Democracy',
+    'Capitalism',
+    'Dictatorship',
+  ])('prefixes the end-of-month %s stream with Monthly', (mode) => {
+    const embed = buildStreamInfoEmbed(
+      {
+        timezone: 'America/Sao_Paulo',
+        current: null,
+        previous: null,
+        next: makeOccurrence({ title: 'Patreon Capitalism Stream' }),
+        lastFridayThisMonth: {
+          startAt: new Date('2026-06-26T18:10:00.000Z'),
+          title: `${mode} Stream`,
+        },
+      },
+      true,
+    );
+
+    expect(getEmbedFieldValue(embed, 'Next stream')).toContain(
+      'Patreon Capitalism Stream',
+    );
+    expect(embed.toJSON().fields?.at(-1)?.name).toBe(`Monthly ${mode} Stream`);
+  });
+
   it('shows combined music-first streams with the later game', () => {
     const value = getEmbedFieldValue(
       buildStreamInfoEmbed({
