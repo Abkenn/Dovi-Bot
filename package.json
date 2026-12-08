@@ -38,10 +38,10 @@
   "keywords": [],
   "author": "Abken",
   "license": "ISC",
-  "packageManager": "pnpm@10.33.2",
+  "packageManager": "pnpm@10.34.5",
   "engines": {
     "node": "24.x",
-    "pnpm": "10.33.2"
+    "pnpm": "10.34.5"
   },
   "volta": {
     "node": "24.16.0"
