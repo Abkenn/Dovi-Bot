@@ -1,4 +1,8 @@
-import type { SeasonalTheme } from '../modules/command-runner/seasonal-command-theme.types';
+import type {
+  SeasonalScheduleEntry,
+  SeasonalTheme,
+} from '../modules/command-runner/seasonal-command-theme.types';
+import { getEasterDateRange } from '../modules/command-runner/seasonal-event-calendar';
 
 export const SEASONAL_THEMES: Record<string, SeasonalTheme | null> = {
   halloween: {
@@ -40,15 +44,46 @@ export const SEASONAL_THEMES: Record<string, SeasonalTheme | null> = {
       },
     },
   },
-  christmas: null,
+  christmas: {
+    id: 'christmas',
+    accentColor: 0xc41e3a,
+    emoji: '🎁',
+    embed: { every: 3, first: false, repeats: 'skip' },
+    text: { every: 8, first: false, repeats: 'skip' },
+    avatar: {
+      environments: ['STAGING_ENV', 'PROD_ENV'],
+      image: new URL(
+        '../../assets/seasonal/christmas-avatar.png',
+        import.meta.url,
+      ),
+      schedule: { mode: 'continuous' },
+    },
+    effects: {
+      emojiLifetimeMs: 15 * 60000,
+      titlePulse: {
+        visibleMs: 12000,
+        minIntervalMs: 3 * 60000,
+        maxIntervalMs: 6 * 60000,
+        lifetimeMs: 30 * 60000,
+      },
+      activityButton: {
+        delayMs: 60000,
+        durationMs: 30 * 60000,
+        cycleMs: 3 * 60000,
+        visibleMs: 12000,
+        maxButtons: 1,
+      },
+    },
+  },
   easter: null,
 };
 
-export const SEASONAL_CALENDAR: Readonly<Record<number, string>> = {
-  10: 'halloween',
-};
-
-export const SEASONAL_DATE_OVERRIDES: Readonly<Record<string, string>> = {};
+// Inclusive dates in America/Sao_Paulo. First matching event wins.
+export const SEASONAL_DATE_RANGES: readonly SeasonalScheduleEntry[] = [
+  { theme: 'halloween', start: '10-01', end: '10-31' },
+  { theme: 'christmas', start: '12-01', end: '01-03' },
+  { theme: 'easter', dates: getEasterDateRange },
+];
 
 export const getSeasonalTheme = (
   mode = 'auto',
@@ -65,12 +100,13 @@ export const getSeasonalTheme = (
     day: '2-digit',
     timeZone: 'America/Sao_Paulo',
   }).format(now);
-  const month = Number(
-    new Intl.DateTimeFormat('en', {
-      month: 'numeric',
-      timeZone: 'America/Sao_Paulo',
-    }).format(now),
-  );
-  const theme = SEASONAL_DATE_OVERRIDES[date] ?? SEASONAL_CALENDAR[month];
+  const year = Number(date.slice(0, 4));
+  const theme = SEASONAL_DATE_RANGES.find((entry) => {
+    const { start, end } = 'dates' in entry ? entry.dates(year) : entry;
+    const current = start.length === 5 ? date.slice(5) : date;
+    return start <= end
+      ? current >= start && current <= end
+      : current >= start || current <= end;
+  })?.theme;
   return theme ? (SEASONAL_THEMES[theme] ?? null) : null;
 };

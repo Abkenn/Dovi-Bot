@@ -37,6 +37,27 @@ const row = (page: number): APIActionRowComponent<APIButtonComponent> => ({
 });
 
 describe('seasonal button cycle', () => {
+  it('preserves a Unicode gift when pagination regenerates button targets', () => {
+    const previous = row(0);
+    const back = previous.components[0];
+    if (!back || !('custom_id' in back)) throw new Error('Missing Back button');
+    previous.components[0] = { ...back, emoji: { name: '🎁' } };
+    expect(
+      preserveSeasonalButtonEmoji({ components: [row(1)] }, [previous], '🎁')
+        .components,
+    ).toMatchObject([{ components: [{ emoji: { name: '🎁' } }, {}, {}] }]);
+  });
+
+  it('limits occasional decorations to one button and preserves quiet phases', () => {
+    const buttons = getSeasonalActivityButtons([row(0)]);
+    const phases = Array.from({ length: 80 }, (_, phase) =>
+      getSeasonalButtonCycle('christmas', buttons, phase, 1),
+    );
+    expect(phases.every((selected) => selected.length <= 1)).toBe(true);
+    expect(phases.some((selected) => selected.length === 1)).toBe(true);
+    expect(phases).toContainEqual([]);
+  });
+
   it('preserves eyes when pagination changes button target IDs', () => {
     const previous = row(0);
     const back = previous.components[0];

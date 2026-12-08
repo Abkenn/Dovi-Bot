@@ -4,6 +4,20 @@ export type SeasonalReplyCadence = {
   repeats: 'allow' | 'skip' | 'normal-and-reset';
 };
 
+export type SeasonalDateRange = {
+  theme: string;
+  // Use MM-DD for annual events or YYYY-MM-DD for a year-specific holiday.
+  start: string;
+  end: string;
+};
+
+export type SeasonalScheduleEntry =
+  | SeasonalDateRange
+  | {
+      theme: string;
+      dates: (year: number) => Pick<SeasonalDateRange, 'start' | 'end'>;
+    };
+
 export type SeasonalTheme = {
   id: string;
   accentColor: number;
@@ -13,7 +27,13 @@ export type SeasonalTheme = {
   avatar?: SeasonalAvatar;
   effects?: {
     emojiLifetimeMs: number;
-    activityButton?: { delayMs: number; durationMs: number; cycleMs?: number };
+    activityButton?: {
+      delayMs: number;
+      durationMs: number;
+      cycleMs?: number;
+      visibleMs?: number;
+      maxButtons?: number;
+    };
     titlePulse?: SeasonalTitlePulse;
   };
 };

@@ -165,4 +165,43 @@ describe('seasonal guild avatar', () => {
     );
     expect(() => getSeasonalAvatarWindow('staging', 0, 0, 60)).toThrow();
   });
+
+  it('keeps the Santa avatar until the automatic event ends, then restores both guilds', async () => {
+    vi.mocked(getBotThemeMode).mockResolvedValue('auto');
+    vi.setSystemTime(new Date('2027-01-04T02:59:30Z'));
+    const editMe = vi.fn(async () => ({}));
+    const fetch = vi.fn(async () => ({
+      members: { editMe, fetchMe: async () => ({ avatar: null }) },
+    }));
+    const once = vi.fn();
+    startSeasonalAvatarScheduler({
+      guilds: { fetch },
+      once,
+    } as unknown as Client);
+    const image = SEASONAL_THEMES.christmas?.avatar?.image;
+    if (!image) throw new Error('Expected Christmas avatar configuration.');
+    const santa = await readFile(image);
+    await vi.waitFor(() => expect(editMe).toHaveBeenCalledTimes(2));
+    expect(fetch).toHaveBeenCalledWith('staging');
+    expect(fetch).toHaveBeenCalledWith('prod');
+    expect(editMe).toHaveBeenNthCalledWith(1, {
+      avatar: santa,
+      reason: 'Seasonal avatar schedule',
+    });
+    expect(editMe).toHaveBeenNthCalledWith(2, {
+      avatar: santa,
+      reason: 'Seasonal avatar schedule',
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(editMe).toHaveBeenCalledTimes(4);
+    expect(editMe).toHaveBeenNthCalledWith(3, {
+      avatar: null,
+      reason: 'Seasonal avatar schedule',
+    });
+    expect(editMe).toHaveBeenNthCalledWith(4, {
+      avatar: null,
+      reason: 'Seasonal avatar schedule',
+    });
+    once.mock.calls[0]?.[1]();
+  });
 });

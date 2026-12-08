@@ -1,5 +1,6 @@
 import { ComponentType } from 'discord.js';
 import { expect, it } from 'vitest';
+import { getSeasonalTheme } from '../../src/config/seasonal-themes';
 import {
   getSeasonalTitlePulse,
   updateSeasonalEffectComponents,
@@ -12,6 +13,19 @@ const pulse = {
   lifetimeMs: 1800000,
 };
 const eye = '<a:eye:1558676165785419866>';
+
+it('keeps Christmas title gifts brief and separated by three to six minutes', () => {
+  const pulse = getSeasonalTheme('christmas')?.effects?.titlePulse;
+  if (!pulse) throw new Error('Missing Christmas title effect');
+  expect(getSeasonalTitlePulse('christmas', 11999, pulse).visible).toBe(true);
+  const quiet = getSeasonalTitlePulse('christmas', 12000, pulse);
+  expect(quiet.visible).toBe(false);
+  expect(quiet.nextChangeMs).toBeGreaterThanOrEqual(180000);
+  expect(quiet.nextChangeMs).toBeLessThanOrEqual(360000);
+  expect(
+    getSeasonalTitlePulse('christmas', quiet.nextChangeMs, pulse).visible,
+  ).toBe(true);
+});
 
 it('shows brief title eyes separated by deterministic 30–90 second gaps', () => {
   let start = 0;

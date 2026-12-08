@@ -46,11 +46,23 @@ describe('persistent bot theme', () => {
     expect(await service.getBotThemeMode()).toBe('auto');
   });
 
+  it('accepts the configured Christmas override', async () => {
+    const service = await import(
+      '../../src/modules/command-runner/seasonal-theme.service'
+    );
+    await service.setBotThemeMode('christmas');
+    expect((await service.getBotSeasonalTheme())?.id).toBe('christmas');
+    expect(queries.saveSeasonalThemeMode).toHaveBeenCalledWith(
+      'staging',
+      'christmas',
+    );
+  });
+
   it('rejects unknown and unfinished holiday themes without writing', async () => {
     const service = await import(
       '../../src/modules/command-runner/seasonal-theme.service'
     );
-    for (const mode of ['christmas', 'easter', 'unknown', 'toString'])
+    for (const mode of ['easter', 'unknown', 'toString'])
       await expect(service.setBotThemeMode(mode)).rejects.toThrow();
     expect(queries.saveSeasonalThemeMode).not.toHaveBeenCalled();
   });

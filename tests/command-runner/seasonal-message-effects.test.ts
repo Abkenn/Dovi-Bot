@@ -95,6 +95,38 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('seasonal Discord message effects', () => {
+  it('briefly shows Christmas gifts between long quiet gaps and restores the original icon', async () => {
+    const theme = getSeasonalTheme('christmas');
+    if (!theme) throw new Error('Missing Christmas theme');
+    vi.mocked(getBotSeasonalTheme).mockResolvedValue(theme);
+    const { message, getComponents } = makeMessage(
+      'christmas-gifts',
+      '# Game Stats',
+    );
+    const original = JSON.parse(JSON.stringify(getComponents()));
+    await trackSeasonalMessageEffects(message as unknown as Message, theme);
+    await vi.advanceTimersByTimeAsync(59999);
+    expect(message.edit).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(getComponents()[1]).toMatchObject({
+      components: [{ emoji: { name: '🎁' } }, { url: 'https://example.com' }],
+    });
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(getComponents()).toEqual(original);
+    const edits = message.edit.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(167999);
+    expect(message.edit).toHaveBeenCalledTimes(edits);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(getComponents()[1]).toMatchObject({
+      components: [{ emoji: { name: '🎁' } }, { url: 'https://example.com' }],
+    });
+    await vi.advanceTimersByTimeAsync(30 * 60000 - 240000);
+    expect(getComponents()).toEqual(original);
+    expect(db.deleteSeasonalMessageEffect).toHaveBeenCalledWith(
+      'christmas-gifts',
+    );
+  });
+
   it('hides the title after eight seconds and briefly brings it back until the 30-minute deadline', async () => {
     const theme = getSeasonalTheme('halloween');
     if (!theme) throw new Error('Missing theme');

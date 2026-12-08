@@ -70,6 +70,7 @@ describe('/set-bot-theme', () => {
             { value: 'auto' },
             { value: 'normal' },
             { value: 'halloween' },
+            { value: 'christmas' },
           ],
         },
       ],

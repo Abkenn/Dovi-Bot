@@ -79,7 +79,9 @@ const advance = async (
     const disabled = theme?.emoji !== effect.eyeEmoji;
     const removeTextEye = expired || disabled;
     const buttons = buttonSnapshots.parse(effect.originalButtons);
-    const cycleMs = theme?.effects?.activityButton?.cycleMs;
+    const activityButton = theme?.effects?.activityButton;
+    const cycleMs = activityButton?.cycleMs;
+    const visibleMs = activityButton?.visibleMs;
     const buttonWindow =
       !disabled &&
       now >= effect.buttonSwapAt.getTime() &&
@@ -87,10 +89,18 @@ const advance = async (
     const phase = cycleMs
       ? Math.floor((now - effect.buttonSwapAt.getTime()) / cycleMs)
       : 0;
+    const phaseStart = effect.buttonSwapAt.getTime() + phase * (cycleMs ?? 0);
+    const buttonVisible =
+      buttonWindow && (visibleMs === undefined || now < phaseStart + visibleMs);
     const showButtonEye =
-      buttonWindow && cycleMs
-        ? getSeasonalButtonCycle(effect.messageId, buttons, phase)
-        : buttonWindow;
+      buttonVisible && cycleMs
+        ? getSeasonalButtonCycle(
+            effect.messageId,
+            buttons,
+            phase,
+            activityButton?.maxButtons,
+          )
+        : buttonVisible;
     const currentComponents = message.components.map((component) =>
       component.toJSON(),
     );
@@ -144,6 +154,8 @@ const advance = async (
       deadlines.push(
         new Date(effect.buttonSwapAt.getTime() + (phase + 1) * cycleMs),
       );
+    if (buttonVisible && visibleMs !== undefined && buttons.length)
+      deadlines.push(new Date(phaseStart + visibleMs));
     if (titlePulse)
       deadlines.push(
         new Date(effect.startedAt.getTime() + titlePulse.nextChangeMs),

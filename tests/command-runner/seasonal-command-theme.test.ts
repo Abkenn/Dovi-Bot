@@ -6,7 +6,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getSeasonalTheme,
-  SEASONAL_DATE_OVERRIDES,
+  SEASONAL_DATE_RANGES,
   SEASONAL_THEMES,
 } from '../../src/config/seasonal-themes';
 import {
@@ -43,20 +43,27 @@ describe('seasonal command selection', () => {
     expect(getSeasonalTheme('toString')).toBeNull();
   });
 
-  it('supports date-specific future holidays without implementing an Easter appearance', () => {
-    const previous = SEASONAL_THEMES.easter;
-    SEASONAL_THEMES.easter = { ...halloween(), id: 'easter' };
-    Reflect.set(SEASONAL_DATE_OVERRIDES, '2026-04-05', 'easter');
+  it('supports date-specific future holidays', () => {
+    SEASONAL_THEMES.future = { ...halloween(), id: 'future' };
+    const ranges = [...SEASONAL_DATE_RANGES];
+    Reflect.set(SEASONAL_DATE_RANGES, ranges.length, {
+      theme: 'future',
+      start: '2026-02-05',
+      end: '2026-02-05',
+    });
     try {
       expect(
-        getSeasonalTheme('auto', new Date('2026-04-05T12:00:00Z'))?.id,
-      ).toBe('easter');
+        getSeasonalTheme('auto', new Date('2026-02-05T12:00:00Z'))?.id,
+      ).toBe('future');
       expect(
-        getSeasonalTheme('auto', new Date('2026-04-06T12:00:00Z')),
+        getSeasonalTheme('auto', new Date('2026-02-06T12:00:00Z')),
+      ).toBeNull();
+      expect(
+        getSeasonalTheme('auto', new Date('2027-02-05T12:00:00Z')),
       ).toBeNull();
     } finally {
-      SEASONAL_THEMES.easter = previous ?? null;
-      Reflect.deleteProperty(SEASONAL_DATE_OVERRIDES, '2026-04-05');
+      delete SEASONAL_THEMES.future;
+      Reflect.set(SEASONAL_DATE_RANGES, 'length', ranges.length);
     }
   });
 
@@ -132,19 +139,46 @@ describe('seasonal command selection', () => {
     ).toEqual([true, true, true]);
   });
 
-  it('automatically enables October only and supports explicit switches', () => {
+  it('automatically enables configured months and supports explicit switches', () => {
     expect(getSeasonalTheme('auto', new Date('2026-10-11T12:00:00Z'))?.id).toBe(
       'halloween',
     );
-    expect(
-      getSeasonalTheme('auto', new Date('2026-12-11T12:00:00Z')),
-    ).toBeNull();
+    expect(getSeasonalTheme('auto', new Date('2026-12-11T12:00:00Z'))?.id).toBe(
+      'christmas',
+    );
     expect(getSeasonalTheme('normal')).toBeNull();
-    expect(getSeasonalTheme('christmas')).toBeNull();
+    expect(getSeasonalTheme('christmas')?.id).toBe('christmas');
     expect(getSeasonalTheme('easter')).toBeNull();
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-10-11T12:00:00Z'));
     expect(getSeasonalTheme()?.id).toBe('halloween');
+  });
+
+  it('keeps Christmas through January 3 inclusive in the stream timezone', () => {
+    expect(
+      getSeasonalTheme('auto', new Date('2026-12-01T02:59:59Z')),
+    ).toBeNull();
+    for (const date of [
+      '2026-12-01T03:00:00Z',
+      '2026-12-31T23:59:59Z',
+      '2027-01-01T12:00:00Z',
+      '2027-01-02T12:00:00Z',
+      '2027-01-03T12:00:00Z',
+      '2027-01-04T02:59:59Z',
+      '2027-12-01T03:00:00Z',
+      '2028-01-04T02:59:59Z',
+    ]) {
+      expect(getSeasonalTheme('auto', new Date(date))?.id).toBe('christmas');
+    }
+    expect(
+      getSeasonalTheme('auto', new Date('2027-01-04T03:00:00Z')),
+    ).toBeNull();
+    expect(
+      getSeasonalTheme('auto', new Date('2028-01-04T03:00:00Z')),
+    ).toBeNull();
+    expect(
+      getSeasonalTheme('normal', new Date('2026-12-08T12:00:00Z')),
+    ).toBeNull();
   });
 });
 

@@ -49,6 +49,7 @@ export const getSeasonalButtonCycle = (
   messageId: string,
   buttons: readonly SeasonalButtonSnapshot[],
   phase: number,
+  maxButtons = 2,
 ): string[] => {
   if (!buttons.length) return [];
   let seed = 2166136261;
@@ -57,7 +58,7 @@ export const getSeasonalButtonCycle = (
   if (phase % 4 === 3 && seed % 3 === 0) return [];
   const first = seed % buttons.length;
   const chosen = [buttons[first]?.customId ?? ''];
-  if (buttons.length > 1 && seed % 4 === 0)
+  if (maxButtons > 1 && buttons.length > 1 && seed % 4 === 0)
     chosen.push(buttons[(first + 1) % buttons.length]?.customId ?? '');
   return chosen;
 };
