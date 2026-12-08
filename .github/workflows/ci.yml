@@ -46,4 +46,10 @@ jobs:
         with:
           cache: true
       - run: pnpm install --frozen-lockfile
-      - run: pnpm run verify:push:full
+      - run: pnpm run toolchain:check
+      - run: pnpm run check
+      - run: pnpm run build
+      - run: pnpm run test:typecheck
+      - run: pnpm run test:full
+      - run: pnpm run test:embedded-app
+      - run: pnpm run test:dal
