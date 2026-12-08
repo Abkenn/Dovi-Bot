@@ -2,9 +2,13 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["config:recommended"],
   "timezone": "Europe/Kyiv",
-  "schedule": ["* 0-5 * * 1"],
+  "schedule": ["* * * * 1"],
   "dependencyDashboard": { "enabled": true },
   "automerge": false,
+  "automergeType": "pr",
+  "platformAutomerge": true,
+  "automergeStrategy": "squash",
+  "ignoreTests": false,
   "ignoreUnstable": true,
   "osvVulnerabilityAlerts": true,
   "minimumReleaseAge": "7 days",
@@ -12,7 +16,8 @@
   "prConcurrentLimit": 3,
   "lockFileMaintenance": {
     "enabled": true,
-    "schedule": ["* 0-5 * * 1"]
+    "automerge": true,
+    "schedule": ["* * * * 1"]
   },
   "toolSettings": {
     "pnpmMinimumReleaseAgeExcludeSecurityUpdates": true
@@ -24,25 +29,43 @@
     "dependencyDashboardApproval": false,
     "prCreation": "immediate",
     "prConcurrentLimit": 0,
-    "groupName": null,
-    "automerge": false
+    "groupName": null
   },
   "packageRules": [
     {
-      "description": "Group regular minor and patch updates into one weekly PR",
+      "description": "Group minor and patch updates that need manual review",
       "matchUpdateTypes": ["minor", "patch"],
+      "groupName": "weekly updates for manual review",
+      "groupSlug": "weekly-manual-review"
+    },
+    {
+      "description": "Automerge minor and patch updates within a stable supported major, including security fixes",
+      "matchUpdateTypes": ["minor", "patch"],
+      "matchIsBreaking": false,
+      "matchCurrentVersion": "/^v?[1-9][0-9]*(\\.[0-9]+){0,2}(\\+[0-9A-Za-z.-]+)?$/",
+      "matchJsonata": [
+        "$exists(newVersion) and $contains(newVersion, /^v?[1-9][0-9]*(\\.[0-9]+){0,2}(\\+[0-9A-Za-z.-]+)?$/)"
+      ],
       "groupName": "weekly non-major dependencies",
-      "groupSlug": "weekly-non-major"
+      "groupSlug": "weekly-non-major",
+      "automerge": true
     },
     {
       "description": "Require dashboard approval for non-security major updates",
       "matchUpdateTypes": ["major"],
-      "dependencyDashboardApproval": true
+      "dependencyDashboardApproval": true,
+      "automerge": false
     },
     {
       "description": "Keep coordinated Node.js and pnpm toolchain pins under manual control",
       "matchDepNames": ["node", "pnpm"],
-      "enabled": false
+      "enabled": false,
+      "automerge": false
+    },
+    {
+      "description": "Keep toolchain package aliases and standalone pnpm binaries out of automerge",
+      "matchPackageNames": ["node", "pnpm", "@pnpm/exe", "@pnpm/exe.*"],
+      "automerge": false
     },
     {
       "description": "Keep Node.js types aligned with the Node.js 24 runtime",
