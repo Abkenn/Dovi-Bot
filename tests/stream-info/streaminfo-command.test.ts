@@ -8,6 +8,7 @@ const dependencies = vi.hoisted(() => ({
   buildStreamReminderButton: vi.fn(),
   editReply: vi.fn(),
   getStreamInfo: vi.fn(),
+  getStreamInfoEmbed: vi.fn(),
   getStreamReminderOccurrence: vi.fn(),
   mergeButtonActionRows: vi.fn(),
   registerLastStreamInfoMessage: vi.fn(),
@@ -44,6 +45,11 @@ vi.mock('../../src/config/discord-command-metadata', () => ({
       description: 'Shows stream information.',
       guildIds: ['staging-guild', 'production-guild'],
     },
+    DAVI_STREAM_INFO: {
+      name: 'davistreaminfo',
+      description: 'Shows production stream information.',
+      guildIds: ['staging-guild'],
+    },
   },
 }));
 vi.mock('../../src/modules/command-runner/run-command', () => ({
@@ -59,6 +65,7 @@ vi.mock('../../src/modules/discord/component-embed', () => ({
 vi.mock('../../src/modules/stream-info/stream-info.discord', () => ({
   buildStreamInfoEmbed: dependencies.buildStreamInfoEmbed,
   buildStreamReminderButton: dependencies.buildStreamReminderButton,
+  getStreamInfoEmbed: dependencies.getStreamInfoEmbed,
 }));
 vi.mock('../../src/modules/stream-info/stream-info.service', () => ({
   getStreamInfo: dependencies.getStreamInfo,
@@ -73,6 +80,7 @@ vi.mock('../../src/modules/stream-info/stream-reminder.utils', () => ({
   getStreamReminderOccurrence: dependencies.getStreamReminderOccurrence,
 }));
 
+import { DaviStreamInfoCommand } from '../../src/commands/davistreaminfo';
 import { HelpCommand } from '../../src/commands/help';
 import { StreamInfoCommand } from '../../src/commands/streaminfo';
 
@@ -252,5 +260,48 @@ describe('/streaminfo response privacy', () => {
     expect(dependencies.editReply).toHaveBeenCalledWith(
       expect.objectContaining({ components: [{ type: 'merged-row' }] }),
     );
+  });
+});
+
+it('includes the production monthly slot in the private /davistreaminfo reply', async () => {
+  vi.clearAllMocks();
+  const streamInfo = {
+    current: null,
+    next: null,
+    lastFridayThisMonth: {
+      startAt: new Date('2026-12-23T18:10:00Z'),
+      title: 'Capitalism Stream',
+    },
+  };
+  const embed = {
+    title: 'Stream Info',
+    fields: [{ name: 'Monthly Capitalism Stream' }],
+  };
+  dependencies.getStreamInfo.mockResolvedValue(streamInfo);
+  dependencies.buildStreamInfoEmbed.mockReturnValue(embed);
+  dependencies.buildEmbeddedAppStatsButton.mockReturnValue(null);
+  dependencies.runCommand.mockImplementation(async (options) =>
+    options.run({
+      editReply: dependencies.editReply,
+      preflight: 'staging-guild',
+    }),
+  );
+  const command = new DaviStreamInfoCommand({} as never, {});
+
+  await command.chatInputRun({} as never);
+
+  expect(dependencies.runCommand).toHaveBeenCalledWith(
+    expect.objectContaining({
+      deferReplyOptions: { flags: MessageFlags.Ephemeral },
+    }),
+  );
+  expect(dependencies.getStreamInfo).toHaveBeenCalledWith('production-guild');
+  expect(dependencies.buildStreamInfoEmbed).toHaveBeenCalledWith(
+    streamInfo,
+    true,
+  );
+  expect(dependencies.editReply).toHaveBeenCalledWith({
+    embeds: [embed],
+    components: [],
   });
 });

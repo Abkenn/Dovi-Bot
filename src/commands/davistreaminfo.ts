@@ -7,7 +7,8 @@ import {
   runCommand,
 } from '../modules/command-runner/run-command';
 import { buildEmbeddedAppStatsButton } from '../modules/embedded-app/embedded-app-stats.discord';
-import { getStreamInfoEmbed } from '../modules/stream-info/stream-info.discord';
+import { buildStreamInfoEmbed } from '../modules/stream-info/stream-info.discord';
+import { getStreamInfo } from '../modules/stream-info/stream-info.service';
 
 const METADATA = COMMAND_METADATA.DAVI_STREAM_INFO;
 
@@ -42,10 +43,11 @@ export class DaviStreamInfoCommand extends Command {
       deferReplyOptions: EPHEMERAL_COMMAND_REPLY,
       beforeDefer: () => assertCommandAccess(interaction, METADATA),
       run: async ({ editReply, preflight: guildId }) => {
+        const streamInfo = await getStreamInfo(BOT_GUILDS.PROD_ENV);
         const statsButton = buildEmbeddedAppStatsButton(guildId);
 
         return editReply({
-          embeds: [await getStreamInfoEmbed(BOT_GUILDS.PROD_ENV)],
+          embeds: [buildStreamInfoEmbed(streamInfo, true)],
           components: statsButton ? [statsButton] : [],
         });
       },
