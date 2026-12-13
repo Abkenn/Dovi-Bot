@@ -5,11 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { musicEndpoint } from '../../src/modules/music/music-endpoint';
 
 const database = vi.hoisted(() => ({ pingDatabase: vi.fn() }));
+const saveBattle = vi.hoisted(() => vi.fn());
 const runtime = vi.hoisted(() => ({ getRuntimeHealth: vi.fn() }));
 const tanstackStart = vi.hoisted(() => ({
   fetchEmbeddedApp: vi.fn(),
 }));
 
+vi.mock('@data/queries/game-data', () => ({ saveBattle }));
 vi.mock('@data/queries/database-health', () => ({
   pingDatabase: database.pingDatabase,
 }));
@@ -28,6 +30,29 @@ import { createHealthServer } from '../../src/app/create-health-server';
 import { getMusicFacts } from '../../src/modules/music/music-search.service';
 
 describe('health and embedded app server', () => {
+  it('saves valid battle reports and rejects invalid revisions before writing', async () => {
+    const api = createHealthServer();
+    const report = {
+      attempt: crypto.randomUUID(),
+      player: crypto.randomUUID(),
+      revision: 1,
+      battle: 'start_tick,end_tick,result',
+      details: 'tick,event,phase,value',
+      combos: '',
+    };
+    const send = (revision: number) =>
+      api.request('/game/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...report, revision }),
+      });
+
+    expect((await send(0)).status).toBe(400);
+    expect(saveBattle).not.toHaveBeenCalled();
+    expect((await send(1)).status).toBe(204);
+    expect(saveBattle).toHaveBeenCalledExactlyOnceWith(report);
+  });
+
   it('serves Music API requests through the Discord proxy without SSR', async () => {
     vi.mocked(getMusicFacts).mockResolvedValue(null);
     const api = createHealthServer();
