@@ -360,6 +360,22 @@ export const announcePlannedStreamInfo = async (client: Client) => {
         streamUrl: existing.streamUrl,
       });
     }
+    if (
+      videoAction.type === 'NONE' &&
+      occurrence.isCombined &&
+      !storedOccurrence?.isCombined
+    ) {
+      await editTrackedAnnouncement({
+        channelId: existing.channelId,
+        client,
+        guildId: BOT_GUILDS.PROD_ENV,
+        linkMessageId: existing.linkMessageId,
+        messageId: existing.messageId,
+        streamDateKey: occurrence.dateKey,
+        streamInfo: announcementStreamInfo,
+        streamUrl: existing.streamUrl,
+      });
+    }
     if (videoAction.type === 'ANNOUNCE_REPLACEMENT') {
       const replacementStartAt =
         videoAction.video.actualStartAt ??

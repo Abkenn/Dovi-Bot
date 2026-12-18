@@ -58,6 +58,27 @@ describe('automatic combined stream service', () => {
     });
   });
 
+  it('detects the weekly music-picks title when the game appears before later', async () => {
+    streamInfoQueries.findGuildStreamConfig.mockResolvedValue({
+      defaultGameName: 'Silksong',
+    });
+
+    const result = await automaticallyCombinePlannedStream('production-guild', {
+      ...occurrence,
+      gameName: null,
+      videoTitle:
+        'Listening to YOUR Weekly Game Music Picks! (Silksong DLC later!)',
+    });
+
+    expect(streamInfoQueries.upsertTargetStreamOverride).toHaveBeenCalledWith(
+      expect.objectContaining({ isCombined: true }),
+    );
+    expect(result).toMatchObject({
+      gameName: 'Silksong',
+      isCombined: true,
+    });
+  });
+
   it.each([
     { ...occurrence, weekday: 'SATURDAY' as const },
     { ...occurrence, streamKind: StreamKind.GAME },

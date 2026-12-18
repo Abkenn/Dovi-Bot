@@ -467,6 +467,78 @@ describe('stream info message updater', () => {
     expect(send).not.toHaveBeenCalled();
   });
 
+  it('refreshes an existing announcement when combined status was newly detected', async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-09-18T18:20:00.000Z'));
+    const musicVideo = {
+      title: 'Listening to YOUR Weekly Game Music Picks! (Silksong DLC later!)',
+      url: 'https://youtube.test/music',
+      actualStartAt: new Date('2026-09-18T18:10:00.000Z'),
+      scheduledStartAt: new Date('2026-09-18T18:10:00.000Z'),
+    };
+    const occurrence = {
+      dateKey: '2026-09-18',
+      weekday: 'FRIDAY',
+      startAt: musicVideo.actualStartAt,
+      endAt: new Date('2026-09-18T22:30:00.000Z'),
+      streamKind: 'MUSIC',
+      musicMode: 'PATREON_CAPITALISM',
+      title: 'Patreon Capitalism Stream',
+      customTitle: null,
+      musicTheme: null,
+      gameName: 'Silksong',
+      isCombined: true,
+      streamUrl: musicVideo.url,
+      videoTitle: musicVideo.title,
+      videos: [musicVideo],
+      streamIsLive: true,
+      isOverride: true,
+    };
+    streamInfoService.getStreamInfo.mockResolvedValue({
+      timezone: 'America/Sao_Paulo',
+      current: occurrence,
+      previous: null,
+      next: null,
+    });
+    streamAnnouncementQueries.findStreamAnnouncementByDate.mockResolvedValue({
+      channelId: 'prod-channel',
+      guildId: 'production-guild',
+      linkMessageId: 'music-link-message',
+      messageId: 'music-info-message',
+      streamDateKey: occurrence.dateKey,
+      streamInfoJson: JSON.stringify({
+        timezone: 'America/Sao_Paulo',
+        current: {
+          ...occurrence,
+          gameName: null,
+          isCombined: false,
+        },
+        previous: null,
+        next: null,
+      }),
+      streamUrl: musicVideo.url,
+    });
+    const send = vi.fn();
+
+    await announcePlannedStreamInfo(makeClient({ channel: { send } }));
+
+    expect(
+      streamAnnouncementChangeService.editTrackedAnnouncement,
+    ).toHaveBeenCalledWith(
+      expect.objectContaining({
+        messageId: 'music-info-message',
+        streamUrl: musicVideo.url,
+        streamInfo: expect.objectContaining({
+          current: expect.objectContaining({
+            gameName: 'Silksong',
+            isCombined: true,
+          }),
+        }),
+      }),
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it('posts a replacement announcement when a second video starts within 25 minutes', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-09-18T18:20:00.000Z'));

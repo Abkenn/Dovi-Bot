@@ -836,3 +836,13 @@ model PollTournamentEntry {
   @@unique([bracketId, position])
   @@index([optionId])
 }
+
+model LivePixelsCampaign {
+  importSeedHash String   @id @db.Char(64)
+  writeTokenHash String   @db.Char(64)
+  revision       Int      @default(1)
+  schemaVersion  Int
+  payload        Json     @db.Json
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}

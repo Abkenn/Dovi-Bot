@@ -106,29 +106,60 @@ const isSimilarGameName = (candidate: string, gameName: string): boolean => {
   return similarity >= 0.72;
 };
 
-const getGameCandidate = (videoTitle: string): string | null => {
-  const plusIndex = videoTitle.indexOf('+');
-  if (plusIndex < 0) {
-    return null;
-  }
-
-  const afterPlus = videoTitle.slice(plusIndex + 1);
-  const laterSegment = [...WORD_SEGMENTER.segment(afterPlus)].find(
+const getLaterSegment = (videoTitle: string) =>
+  [...WORD_SEGMENTER.segment(videoTitle)].find(
     (segment) =>
       segment.isWordLike && segment.segment.toLocaleLowerCase('en') === 'later',
   );
-  if (!laterSegment) {
+
+const getCandidateAfterPlus = (
+  videoTitle: string,
+  laterIndex: number,
+): string | null => {
+  const plusIndex = videoTitle.indexOf('+');
+  if (plusIndex < 0 || plusIndex >= laterIndex) {
     return null;
   }
 
-  const candidate = afterPlus.slice(0, laterSegment.index).trim();
+  const candidate = videoTitle.slice(plusIndex + 1, laterIndex).trim();
   return candidate || null;
+};
+
+const doesTitleMentionGameBeforeLater = (
+  videoTitle: string,
+  gameName: string,
+  laterIndex: number,
+): boolean => {
+  const wordsBeforeLater = getWords(videoTitle.slice(0, laterIndex)).slice(-8);
+
+  return wordsBeforeLater.some((_, startIndex) =>
+    wordsBeforeLater.slice(startIndex).some((_, endOffset) => {
+      const candidate = wordsBeforeLater
+        .slice(startIndex, startIndex + endOffset + 1)
+        .join(' ');
+
+      return isSimilarGameName(candidate, gameName);
+    }),
+  );
 };
 
 export const doesVideoTitleIndicateCombinedStream = (
   videoTitle: string,
   gameName: string,
 ): boolean => {
-  const candidate = getGameCandidate(videoTitle);
-  return candidate !== null && isSimilarGameName(candidate, gameName);
+  const laterSegment = getLaterSegment(videoTitle);
+  if (!laterSegment) {
+    return false;
+  }
+
+  const candidate = getCandidateAfterPlus(videoTitle, laterSegment.index);
+  if (candidate) {
+    return isSimilarGameName(candidate, gameName);
+  }
+
+  return doesTitleMentionGameBeforeLater(
+    videoTitle,
+    gameName,
+    laterSegment.index,
+  );
 };

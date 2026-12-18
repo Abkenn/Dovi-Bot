@@ -2,6 +2,7 @@ import { pingDatabase } from '@data/queries/database-health';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
 import { gameData } from './game-data';
+import { campaigns } from './livepixels-campaign';
 import { createMusicApi } from './music-api';
 import { getRuntimeHealth } from './runtime-health';
 import { fetchEmbeddedApp } from './tanstack-start-server';
@@ -65,6 +66,7 @@ export function createHealthServer() {
   );
 
   app.route('/', gameData);
+  app.route('/', campaigns);
   app.route('/', createMusicApi());
 
   app.get('/health', async (c) => {
