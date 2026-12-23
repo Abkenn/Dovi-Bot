@@ -12,6 +12,10 @@ const tanstackStart = vi.hoisted(() => ({
 }));
 
 vi.mock('@data/queries/game-data', () => ({ saveBattle }));
+vi.mock('@data/queries/livepixels-campaign', () => ({
+  readCampaign: vi.fn(),
+  saveCampaign: vi.fn(),
+}));
 vi.mock('@data/queries/database-health', () => ({
   pingDatabase: database.pingDatabase,
 }));
@@ -30,6 +34,29 @@ import { createHealthServer } from '../../src/app/create-health-server';
 import { getMusicFacts } from '../../src/modules/music/music-search.service';
 
 describe('health and embedded app server', () => {
+  it('routes WebGL preflight requests to each game endpoint', async () => {
+    const api = createHealthServer();
+    for (const [path, method] of [
+      ['/game/data', 'POST'],
+      ['/game/campaign', 'PUT'],
+    ] as const) {
+      const response = await api.request(path, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://html-classic.itch.zone',
+          'Access-Control-Request-Method': method,
+          'Access-Control-Request-Headers': 'content-type,x-unity-version',
+        },
+      });
+      expect(response.status).toBe(204);
+      expect(response.headers.get('Access-Control-Allow-Methods')).toContain(
+        method,
+      );
+      expect(response.headers.get('Access-Control-Allow-Origin')).toBe('*');
+    }
+    expect(saveBattle).not.toHaveBeenCalled();
+  });
+
   it('saves valid battle reports and rejects invalid revisions before writing', async () => {
     const api = createHealthServer();
     const report = {

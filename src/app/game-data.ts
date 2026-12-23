@@ -1,6 +1,7 @@
 import { saveBattle } from '@data/queries/game-data';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
+import { cors } from 'hono/cors';
 import { z } from 'zod';
 
 const report = z.strictObject({
@@ -20,8 +21,18 @@ let pending = 0;
 let remaining = 120;
 let reset = Date.now() + 60_000;
 
-export const gameData = new Hono().post(
-  '/game/data',
+const path = '/game/data';
+const webReports = cors({
+  origin: '*',
+  allowMethods: ['POST', 'OPTIONS'],
+  allowHeaders: ['Content-Type', 'X-Unity-Version'],
+});
+
+export const gameData = new Hono();
+gameData.options(path, webReports);
+gameData.post(
+  path,
+  webReports,
   async (c, next) => {
     if (Date.now() >= reset) {
       remaining = 120;
